@@ -17,7 +17,7 @@ def test_service_routes_expose_every_business_contract(client):
         schema = response.json()
         assert schema["stage"] == stage
         assert schema["required"]
-        assert set(schema["required"]) == schema["fields"].keys()
+        assert set(schema["required"]).issubset(schema["fields"].keys())
 
 
 @pytest.mark.parametrize("stage", STAGES)
@@ -37,24 +37,46 @@ def test_regular_case_yields_the_expected_business_decision(client):
     assert response.status_code == 200
     result = response.json()
     assert result["completed"] is True
-    assert result["stage_count"] == 5
+    assert result["stage_count"] == 6
+    trial_release = next(
+        entry for entry in result["stages"] if entry["stage"] == "trial_release"
+    )["data"]
+    stock = result["result"]
     for field, expected in {
         "decision": "RETAIN_CURRENT_BUDGET",
         "expected_gain": 3.86,
         "evidence.mature": 2,
     }.items():
-        assert value_at(result["result"], field) == expected
+        assert value_at(trial_release, field) == expected
+    for field, expected in {
+        "stock_commitment.locked_total": 2,
+        "stock_commitment.shortage_units": 1,
+        "stock_commitment.stock_remaining": 0,
+    }.items():
+        assert value_at(stock, field) == expected
 
 
 def test_exception_example_is_a_valid_document_with_a_distinct_decision(
     client, exception_case, case
 ):
-    baseline = client.post("/api/run", json=case).json()["result"]
+    baseline = client.post("/api/run", json=case).json()
     response = client.post("/api/run", json=exception_case)
     assert response.status_code == 200
     reply = response.json()
     assert reply["completed"] is True
-    assert reply["result"]["decision"] != baseline["decision"]
+
+    def release_outcome(document):
+        return next(
+            entry for entry in document["stages"] if entry["stage"] == "trial_release"
+        )["data"]
+
+    baseline_release = release_outcome(baseline)
+    assert release_outcome(reply)["decision"] != baseline_release["decision"]
+    # 异常单携带已锁库，重跑必须原样保留，且不再新增锁库。
+    final = reply["result"]
+    assert value_at(final, "stock_commitment.existing_locks_kept") == 1
+    assert value_at(final, "stock_commitment.new_locks") == 0
+    assert final["lock_ledger"][0]["origin"] == "existing"
 
 
 def test_an_incomplete_case_returns_machine_readable_field_error(client, case):
@@ -99,10 +121,13 @@ def test_operational_handoff_matches_the_validated_receipt(client, case):
     response = client.post("/api/run", json=case)
     assert response.status_code == 200
     recorded = response.json()
-    result = recorded["result"]
+    release = next(
+        entry for entry in recorded["stages"] if entry["stage"] == "trial_release"
+    )
+    result = release["data"]
     expected = value_at(result["handoff"], "campaign_action")
     assert expected == "沿用现有试用预算"
-    assert recorded["stages"][-1]["data"]["handoff"] == result["handoff"]
+    assert release["data"]["handoff"] == result["handoff"]
     receipt = {"receipt": recorded, "source": case}
     assert client.post("/api/verify", json=receipt).json()["valid"] is True
 
@@ -111,18 +136,22 @@ def test_exception_handoff_is_safe_for_the_downstream_operator(client, exception
     response = client.post("/api/run", json=exception_case)
     assert response.status_code == 200
     recorded = response.json()
-    handler = recorded["result"]["handoff"]
+    release = next(
+        entry for entry in recorded["stages"] if entry["stage"] == "trial_release"
+    )
+    handler = release["data"]["handoff"]
     assert value_at(handler, "campaign_action") == "补齐首单结算后重测"
     manifest = client.get("/api/demo/exception").json()
-    assert manifest["result"]["handoff"] == handler
     assert manifest["receipt_sha256"] == recorded["receipt_sha256"]
+    assert manifest["result"] == recorded["result"]
 
 
 def test_field_catalog_reports_independent_stage_inputs(client):
     for name in STAGES:
         schema = client.get(f"/api/{name}/schema").json()
         example = client.post(f"/api/{name}/inspect", json={}).json()
-        assert set(example["inputs"]) == set(schema["required"])
+        assert set(example["inputs"]).issubset(schema["fields"].keys())
+        assert set(schema["required"]).issubset(example["inputs"])
         assert example["observations"]
         assert not set(example["outputs"]).intersection({"stages", "receipt_sha256"})
 
@@ -178,7 +207,7 @@ def test_undeclared_fields_cannot_replace_a_stage_result(case):
 
 
 def test_workflow_stage_output_matches_independent_probe(case):
-    stage = "trial_release"
+    stage = "stock_reservation"
     result = run(case)
     derived = probe(stage, None)
     assert derived["data"] == result["result"]

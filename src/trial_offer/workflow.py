@@ -5,6 +5,7 @@ from .first_order_window import service as first_order_window
 from .account_likelihood import service as account_likelihood
 from .margin_screen import service as margin_screen
 from .trial_release import service as trial_release
+from .stock_reservation import service as stock_reservation
 from .documents import read_scenario
 from .receipt import seal
 
@@ -16,18 +17,23 @@ STAGES = MappingProxyType(
         "account_likelihood": account_likelihood,
         "margin_screen": margin_screen,
         "trial_release": trial_release,
+        "stock_reservation": stock_reservation,
     }
 )
 CASE_FIELDS = frozenset(
     [
         "as_of",
         "cost",
+        "existing_locks",
         "horizon",
         "margin",
         "min_gain",
         "minimum_support",
+        "on_hand",
         "orders",
+        "overstock_loss",
         "slot_propensity",
+        "tier_policy",
         "views",
     ]
 )
@@ -68,7 +74,7 @@ def run(values: dict, *, stop_at: str | None = None) -> dict:
         current.update(step["data"])
         if stage == stop_at:
             break
-    return seal(values, trail, trail[-1]["data"], completed=stage == "trial_release")
+    return seal(values, trail, trail[-1]["data"], completed=stage == "stock_reservation")
 
 
 def probe(name: str, values: dict | None) -> dict:

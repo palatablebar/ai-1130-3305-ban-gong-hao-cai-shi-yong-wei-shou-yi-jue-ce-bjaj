@@ -62,5 +62,14 @@
   "cost": 1,
   "margin": 30,
   "minimum_support": 8,
-  "min_gain": 4
+  "min_gain": 4,
+  "on_hand": 1,
+  "tier_policy": {
+    "1": {"shortage_loss": 25},
+    "2": {"shortage_loss": 40}
+  },
+  "overstock_loss": 8,
+  "existing_locks": [
+    {"account": "install-a", "slot": 1, "locked_at": 50}
+  ]
 }

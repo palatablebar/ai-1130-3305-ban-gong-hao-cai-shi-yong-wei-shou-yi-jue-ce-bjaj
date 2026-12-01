@@ -46,6 +46,14 @@ CTR 使用位置逆倾向和 Beta 先验；CVR 只在已结算点击上平滑。
 
 可复算核对项 `decision`、`expected_gain`、`evidence.mature`。
 
+### `stock_reservation`
+
+由同一批曝光的点击预测首单企业并签发备货单，仓库照单锁库。同一企业在两档都点过时最多锁一份；库存紧时按各档缺货损失让档，损失相同按档位序号决胜；两档锁库总数不得超过现货，现货多于预测时把余量计入积压损失。已锁库记录在重跑时原样保留数量与去向，只对剩余现货新增锁库；已锁企业或去向与当批曝光不符则拒绝这批输入。
+
+输入字段 `observed_views`（rows）、`on_hand`（int）、`tier_policy`（obj，键为档位、值含 `shortage_loss`）、`overstock_loss`（num）、`existing_locks`（rows，可缺省）、`as_of`（int）。
+
+可复算核对项 `stock_commitment.locked_total`、`stock_commitment.existing_locks_kept`、`reconciliation`、`loss_review.expected_total_loss`。
+
 ## 单据与核对
 
 `rows` 是由对象组成的数组，`obj` 是键值对象，`words` 是字符串数组，`ints` 是整数数组。数值须有限。快照中的后续字段由前序模块派生。
