@@ -1,0 +1,66 @@
+{
+  "views": [
+    {
+      "id": "E1",
+      "account": "install-a",
+      "slot": 1,
+      "at": 10,
+      "clicked": true
+    },
+    {
+      "id": "E2",
+      "account": "install-b",
+      "slot": 1,
+      "at": 12,
+      "clicked": false
+    },
+    {
+      "id": "E3",
+      "account": "install-c",
+      "slot": 2,
+      "at": 20,
+      "clicked": true
+    },
+    {
+      "id": "E4",
+      "account": "install-d",
+      "slot": 2,
+      "at": 98,
+      "clicked": true
+    },
+    {
+      "id": "E1",
+      "account": "install-a",
+      "slot": 1,
+      "at": 10,
+      "clicked": true
+    }
+  ],
+  "orders": [
+    {
+      "id": "O1",
+      "account": "install-a",
+      "at": 15
+    },
+    {
+      "id": "O2",
+      "account": "install-c",
+      "at": 30
+    },
+    {
+      "id": "O3",
+      "account": "install-a",
+      "at": 1
+    }
+  ],
+  "as_of": 100,
+  "horizon": 10,
+  "slot_propensity": {
+    "1": 0.8,
+    "2": 0.4
+  },
+  "cost": 1,
+  "margin": 30,
+  "minimum_support": 2,
+  "min_gain": 4
+}
